@@ -1,0 +1,45 @@
+name: Build and Push ARTEX
+
+on:
+  # 1. 手动在网页端点击 Sync fork 或直接 push 代码到 main 时触发
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '**.md'
+      - '.github/workflows/sync-upstream.yml'
+  # 2. 当自动同步 workflow（Sync Upstream ARTEX）成功跑完时自动触发
+  workflow_run:
+    workflows: ["Sync Upstream ARTEX"]
+    types:
+      - completed
+  # 3. 保留手动点击 Run workflow 按钮
+  workflow_dispatch:
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    # 只有手动触发、push、或者上游同步成功时才运行（避免同步失败也白跑构建）
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Build and push artex
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          tags: ${{ secrets.DOCKERHUB_USERNAME }}/artex:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
