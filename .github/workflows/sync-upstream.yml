@@ -1,0 +1,27 @@
+name: Sync Upstream ARTEX
+
+on:
+  schedule:
+    - cron: '0 4 * * *' # 每天 UTC 时间 04:00（北京时间 12:00）自动检查一次
+  workflow_dispatch:     # 也支持随时手动点运行
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fork
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Sync with upstream
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/BaaRai/ARTEX.git
+          git fetch upstream main
+          git merge upstream/main --no-edit
+          git push origin main
